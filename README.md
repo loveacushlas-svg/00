@@ -1,4 +1,4 @@
-Personal Secretary V64.1 — Money 寵物養成 + 介面升級
+Personal Secretary V64.3 — Money 寵物養成 + 介面升級
 
 以 V63.5 為基礎，舊資料、Firebase 設定與備份格式相容，不需重建資料。
 
@@ -10,6 +10,8 @@ Personal Secretary V64.1 — Money 寵物養成 + 介面升級
 - 同一習慣同一天只給一次經驗；補登過去日期不給經驗，避免刷分。
 - 介面升級：品牌列、浮動底部導覽（首頁／Money／習慣／更多）、首頁 Money 卡、卡片與按鈕質感、深色模式同步調整。
 
-V64.1 修正：Money 寵物貓與回憶照已內嵌於 index.html，不再依賴 assets 資料夾，只覆蓋 index.html（建議連 sw.js 一起）即可看見 Money。更換 icon 功能已鎖定，點圖示不會再誤開更換畫面（先前自訂的圖示仍會顯示）。
+V64.3 修正：Money 主形象已改為依本人照片生成的寫實形象（修長身形、深色虎斑、淺綠眼睛、紅項圈），與回憶照一併內嵌於 index.html，不再依賴 assets 資料夾，只覆蓋 index.html（建議連 sw.js 一起）即可看見 Money。更換 icon 功能已鎖定，點圖示不會再誤開更換畫面（先前自訂的圖示仍會顯示）。
 部署：解壓後將檔案放於 GitHub Pages 專案根目錄覆蓋，Commit 後等 1–2 分鐘重新開啟。
 提醒：更新前建議先在 App 內匯出 JSON 備份；勿清除 Safari／App 資料。
+
+V64.3：Money 主形象改為依本人照片生成的寫實形象，並內嵌 5 秒循環動態影片（眨眼、抖耳、擺尾、抬爪打招呼），首頁與 Money 頁自動播放；圖片與影片皆內嵌於 index.html，只覆蓋 index.html 即可。
