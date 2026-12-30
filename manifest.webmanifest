@@ -1,18 +1,1 @@
-{
-  "name": "00",
-  "short_name": "00",
-  "description": "女友專用生活管理與飲食紀錄",
-  "start_url": "./index.html",
-  "scope": "./",
-  "display": "standalone",
-  "background_color": "#fff8f5",
-  "theme_color": "#fff8f5",
-  "icons": [
-    {
-      "src": "./icon.svg",
-      "sizes": "any",
-      "type": "image/svg+xml",
-      "purpose": "any maskable"
-    }
-  ]
-}
+{"name":"Personal Secretary · Money","short_name":"Secretary","start_url":"./index.html","display":"standalone","background_color":"#fff7ee","theme_color":"#2f6b4f","icons":[{"src":"./icon.svg","sizes":"any","type":"image/svg+xml","purpose":"any"}]}
