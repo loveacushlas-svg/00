@@ -7,7 +7,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="Personal Secretary">
-  <meta name="app-version" content="65.0">
+  <meta name="app-version" content="66.0">
   <meta name="description" content="個人生活管理：待辦、習慣、訂閱、日誌、旅遊、汽車保養、寵物支出、月報表，以及陪你完成今日習慣的 Money 養成。">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="apple-touch-icon" href="./icon.svg">
@@ -550,6 +550,24 @@
       .mp-cat-wrap{transform:translateX(-50%)}
       .money-performance.show .mp-cat-wrap{animation:none}
     }
+    /* ===== V66 自由走動 Money + 技能樹頁 + 紀錄搜尋 ===== */
+    #moneyRoamer{position:fixed;left:0;bottom:110px;z-index:6;border:0;background:transparent;padding:0;cursor:pointer;-webkit-tap-highlight-color:transparent;will-change:transform}
+    #moneyRoamer img{display:block;width:104px;object-fit:contain;filter:drop-shadow(0 12px 10px #00000042);animation:roamerBob .42s ease-in-out infinite;transform-origin:50% 96%}
+    #moneyRoamer.sitting img{animation:moneyIdle 3.6s ease-in-out infinite}
+    #moneyRoamer::after{content:'';position:absolute;left:16%;right:16%;bottom:-4px;height:14px;border-radius:50%;background:#00000030;filter:blur(5px);z-index:-1}
+    .roamer-bubble{position:absolute;left:50%;bottom:104%;transform:translate(-50%,6px);white-space:nowrap;padding:6px 11px;border-radius:999px;background:#fffdf9f2;color:#2b2118;font-size:12px;font-weight:800;box-shadow:0 8px 18px #0000002b;opacity:0;pointer-events:none;transition:all .3s ease}
+    .roamer-bubble.show{opacity:1;transform:translate(-50%,0)}
+    .roamer-jump img{animation:roamerJump .6s cubic-bezier(.2,1.5,.35,1)!important}
+    @keyframes roamerBob{0%,100%{translate:0 0}50%{translate:0 -6px}}
+    @keyframes roamerJump{0%{translate:0 0}45%{translate:0 -34px}100%{translate:0 0}}
+    .money-rank-pips{display:flex;gap:4px}
+    .money-rank-pips i{width:16px;height:6px;border-radius:4px;background:var(--line)}
+    .money-rank-pips i.on{background:linear-gradient(90deg,var(--money-gold),var(--accent))}
+    .money-skill-actions{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin-top:4px}
+    .money-skill-actions .btn:disabled{opacity:.45;cursor:default}
+    .money-tree-3{grid-template-columns:repeat(3,minmax(0,1fr))}
+    .money-history-card summary{font-weight:750;cursor:pointer}
+    @media(prefers-reduced-motion:reduce){#moneyRoamer img{animation:none}}
   </style>
 </head>
 <body>
@@ -586,7 +604,7 @@
   let serviceVisibility={};
   try{const saved=JSON.parse(localStorage.getItem(serviceKey)||'{}');if(saved&&typeof saved==='object'&&!Array.isArray(saved))serviceVisibility=saved;}catch(e){}
   const serviceEnabled=id=>serviceVisibility[id]!==false;
-  const serviceForPage=id=>(id==='money'||id==='habits')?'home':id==='overviewDetail'?(homeDetail==='subscriptions'?'subscriptions':homeDetail==='habits'?'habits':'tasks'):({subscriptionDetail:'subscriptions',petHistory:'foods',carHistory:'car',journalHistory:'journal',journalDetail:'journal'})[id]||id;
+  const serviceForPage=id=>(id==='money'||id==='moneySkills'||id==='habits')?'home':id==='overviewDetail'?(homeDetail==='subscriptions'?'subscriptions':homeDetail==='habits'?'habits':'tasks'):({subscriptionDetail:'subscriptions',petHistory:'foods',carHistory:'car',journalHistory:'journal',journalDetail:'journal'})[id]||id;
   const serviceTiles=html=>html.replace(/<button\b[^>]*data-tab="(tasks|habits|subscriptions|journal|trips|car|reports|foods)"[^>]*>[\s\S]*?<\/button>/g,(markup,id)=>serviceEnabled(id)?markup:'');
   function settings(){return `<div class="section-head"><h2>設定</h2></div><div class="card"><div class="section-head"><h3>記錄選擇</h3></div>${orderControls()}<p class="subtle">勾選代表啟用，取消勾選則隱藏對應功能；此處已啟用項目的排序前三名，將成為首頁快速入口的三個主要功能。「更多」固定最後。既有紀錄不會刪除。</p><div class="settings-services ${!orderLocked?'gf-order-mode':''}" data-sort-grid="settings">${settingsOrder.map(id=>{const label=serviceOptions.find(o=>o[0]===id)?.[1]||id;return `<div class="settings-service" data-sort-id="${id}"><span class="settings-service-name">${escapeHTML(label)}</span><input type="checkbox" data-service-toggle="${id}" ${serviceEnabled(id)?'checked':''} aria-label="顯示${escapeHTML(label)}"></div>`;}).join('')}</div></div><button class="btn" type="button" data-tab="backupManagement">備份管理</button>`;}
   // V49: persistent layout order and a separate lock against accidental rearrangement.
@@ -737,20 +755,7 @@
     {id:'energy',name:'活力肉球',icon:'🐾',desc:'行動與衝刺'},
     {id:'focus',name:'綠眼專注',icon:'✨',desc:'經驗與幸運'}
   ];
-  const MONEY_SKILLS=[
-    {id:'purr',branch:'bond',tier:1,level:1,icon:'💗',name:'呼嚕療癒',desc:'親密 +6。Money 靠過來時，整天都柔軟一點。',stats:{intimacy:6}},
-    {id:'lap',branch:'bond',tier:2,level:2,icon:'🛋️',name:'膝上專座',desc:'親密 +8；每日首次完成習慣額外 +5 XP。',req:'purr',stats:{intimacy:8},firstBonus:5},
-    {id:'collar',branch:'bond',tier:3,level:4,icon:'🎀',name:'紅項圈羈絆',desc:'親密 +10；今日習慣全清額外 +10 XP。',req:'lap',stats:{intimacy:10},allBonus:10},
-    {id:'dream',branch:'bond',tier:4,level:6,icon:'🌙',name:'夢境守護',desc:'親密 +14，解鎖星夜光環。睡著也陪你把日子過好。',req:'collar',stats:{intimacy:14},aura:'star'},
-    {id:'sprint',branch:'energy',tier:1,level:1,icon:'⚡',name:'肉球衝刺',desc:'活力 +6。說走就走，拖延追不上。',stats:{energy:6}},
-    {id:'jump',branch:'energy',tier:2,level:2,icon:'🧗',name:'跳台大師',desc:'活力 +8；每完成一項習慣額外 +3 XP。',req:'sprint',stats:{energy:8},habitBonus:3},
-    {id:'patrol',branch:'energy',tier:3,level:4,icon:'🔦',name:'夜間巡邏',desc:'活力 +10；連續成長 3 天起，每日首勝額外 +10 XP。',req:'jump',stats:{energy:10},streakBonus:10},
-    {id:'wind',branch:'energy',tier:4,level:6,icon:'🌪️',name:'疾風獵手',desc:'活力 +14；每完成一項習慣再額外 +5 XP。',req:'patrol',stats:{energy:14},habitBonus:5},
-    {id:'gaze',branch:'focus',tier:1,level:1,icon:'👀',name:'綠眼凝視',desc:'專注 +6；所有經驗值 +10%。',stats:{focus:6},xpPercent:10},
-    {id:'stripe',branch:'focus',tier:2,level:2,icon:'🐅',name:'條紋偽裝',desc:'專注 +8；所有經驗值再 +10%。',req:'gaze',stats:{focus:8},xpPercent:10},
-    {id:'coin',branch:'focus',tier:3,level:4,icon:'🪙',name:'金幣嗅覺',desc:'幸運 +10；今日習慣全清額外 +15 XP。Money 就要招財。',req:'stripe',stats:{luck:10},allBonus:15},
-    {id:'fate',branch:'focus',tier:4,level:6,icon:'🔮',name:'命運肉球',desc:'幸運 +14；所有經驗值再 +15%，解鎖傳說光環。',req:'coin',stats:{luck:14},xpPercent:15,aura:'legend'}
-  ];
+  const MONEY_SKILLS=[{"id": "purr", "branch": "bond", "path": "陪伴", "tier": 1, "level": 1, "maxRank": 3, "icon": "💗", "name": "呼嚕療癒", "desc": "每級親密 +4，呼嚕聲治癒一整天。", "stats": {"intimacy": 4}}, {"id": "lap", "branch": "bond", "path": "陪伴", "tier": 2, "level": 7, "maxRank": 3, "icon": "🛋️", "name": "膝上專座", "desc": "每級親密 +3；每日首勝額外 +2 XP。", "stats": {"intimacy": 3}, "firstBonus": 2, "req": "purr"}, {"id": "collar", "branch": "bond", "path": "陪伴", "tier": 3, "level": 18, "maxRank": 3, "icon": "🎀", "name": "紅項圈羈絆", "desc": "每級親密 +3；今日全清額外 +4 XP。", "stats": {"intimacy": 3}, "allBonus": 4, "req": "lap"}, {"id": "dream", "branch": "bond", "path": "陪伴", "tier": 4, "level": 38, "maxRank": 2, "icon": "🌙", "name": "夢境守護", "desc": "每級親密 +7，解鎖星夜光環。", "stats": {"intimacy": 7}, "aura": "star", "req": "collar"}, {"id": "headbutt", "branch": "bond", "path": "撒嬌", "tier": 1, "level": 4, "maxRank": 3, "icon": "🐱", "name": "頂頭撒嬌", "desc": "每級親密 +4，用頭頂蹭你的手。", "stats": {"intimacy": 4}}, {"id": "belly", "branch": "bond", "path": "撒嬌", "tier": 2, "level": 10, "maxRank": 3, "icon": "🌀", "name": "翻肚邀請", "desc": "每級親密 +3、幸運 +1，翻肚是最高信任。", "stats": {"intimacy": 3, "luck": 1}, "req": "headbutt"}, {"id": "knead", "branch": "bond", "path": "撒嬌", "tier": 3, "level": 21, "maxRank": 3, "icon": "🍞", "name": "踩奶按摩", "desc": "每級親密 +3、活力 +1，肉球按摩服務。", "stats": {"intimacy": 3, "energy": 1}, "req": "belly"}, {"id": "follow", "branch": "bond", "path": "撒嬌", "tier": 4, "level": 41, "maxRank": 2, "icon": "👣", "name": "跟屁蟲模式", "desc": "每級親密 +6；每日首勝額外 +4 XP。", "stats": {"intimacy": 6}, "firstBonus": 4, "req": "knead"}, {"id": "watch", "branch": "bond", "path": "守護", "tier": 1, "level": 7, "maxRank": 3, "icon": "🚪", "name": "門口守衛", "desc": "每級專注 +2、親密 +2，在門口等你回家。", "stats": {"focus": 2, "intimacy": 2}}, {"id": "warm", "branch": "bond", "path": "守護", "tier": 2, "level": 13, "maxRank": 3, "icon": "🧦", "name": "暖腳寶", "desc": "每級親密 +4，冬天專屬暖腳服務。", "stats": {"intimacy": 4}, "req": "watch"}, {"id": "heal", "branch": "bond", "path": "守護", "tier": 3, "level": 24, "maxRank": 3, "icon": "🩹", "name": "心情修復", "desc": "每級親密 +3、幸運 +2，低落時自動靠近。", "stats": {"intimacy": 3, "luck": 2}, "req": "warm"}, {"id": "guardian", "branch": "bond", "path": "守護", "tier": 4, "level": 44, "maxRank": 2, "icon": "🪽", "name": "守護天使貓", "desc": "每級親密 +5、幸運 +3。", "stats": {"intimacy": 5, "luck": 3}, "req": "heal"}, {"id": "sprint", "branch": "energy", "path": "速度", "tier": 1, "level": 1, "maxRank": 3, "icon": "⚡", "name": "肉球衝刺", "desc": "每級活力 +4，說走就走。", "stats": {"energy": 4}}, {"id": "jump", "branch": "energy", "path": "速度", "tier": 2, "level": 7, "maxRank": 3, "icon": "🧗", "name": "跳台大師", "desc": "每級活力 +3；每項習慣額外 +1 XP。", "stats": {"energy": 3}, "habitBonus": 1, "req": "sprint"}, {"id": "patrol", "branch": "energy", "path": "速度", "tier": 3, "level": 18, "maxRank": 3, "icon": "🔦", "name": "夜間巡邏", "desc": "每級活力 +3；連續 3 天起每日首勝額外 +4 XP。", "stats": {"energy": 3}, "streakBonus": 4, "req": "jump"}, {"id": "wind", "branch": "energy", "path": "速度", "tier": 4, "level": 38, "maxRank": 2, "icon": "🌪️", "name": "疾風獵手", "desc": "每級活力 +6；每項習慣額外 +2 XP。", "stats": {"energy": 6}, "habitBonus": 2, "req": "patrol"}, {"id": "stalk", "branch": "energy", "path": "狩獵", "tier": 1, "level": 4, "maxRank": 3, "icon": "👁️", "name": "潛行步伐", "desc": "每級活力 +2、專注 +2，悄悄靠近目標。", "stats": {"energy": 2, "focus": 2}}, {"id": "pounce", "branch": "energy", "path": "狩獵", "tier": 2, "level": 10, "maxRank": 3, "icon": "🎯", "name": "飛撲一擊", "desc": "每級活力 +4，鎖定就飛撲。", "stats": {"energy": 4}, "req": "stalk"}, {"id": "feather", "branch": "energy", "path": "狩獵", "tier": 3, "level": 21, "maxRank": 3, "icon": "🪶", "name": "羽毛獵手", "desc": "每級活力 +3、幸運 +1，逗貓棒剋星。", "stats": {"energy": 3, "luck": 1}, "req": "pounce"}, {"id": "hunter", "branch": "energy", "path": "狩獵", "tier": 4, "level": 41, "maxRank": 2, "icon": "🏹", "name": "王牌獵手", "desc": "每級活力 +5、專注 +3。", "stats": {"energy": 5, "focus": 3}, "req": "feather"}, {"id": "stretch", "branch": "energy", "path": "體能", "tier": 1, "level": 7, "maxRank": 3, "icon": "🧘", "name": "伸懶腰", "desc": "每級活力 +3，起床先伸展。", "stats": {"energy": 3}}, {"id": "climb", "branch": "energy", "path": "體能", "tier": 2, "level": 13, "maxRank": 3, "icon": "🪜", "name": "攀爬高手", "desc": "每級活力 +4，櫃子頂端也難不倒。", "stats": {"energy": 4}, "req": "stretch"}, {"id": "zoom", "branch": "energy", "path": "體能", "tier": 3, "level": 24, "maxRank": 3, "icon": "💨", "name": "半夜暴衝", "desc": "每級活力 +4、幸運 +1，凌晨三點開跑。", "stats": {"energy": 4, "luck": 1}, "req": "climb"}, {"id": "athlete", "branch": "energy", "path": "體能", "tier": 4, "level": 44, "maxRank": 2, "icon": "🏅", "name": "運動健將", "desc": "每級活力 +7。", "stats": {"energy": 7}, "req": "zoom"}, {"id": "gaze", "branch": "focus", "path": "經驗", "tier": 1, "level": 1, "maxRank": 3, "icon": "👀", "name": "綠眼凝視", "desc": "每級專注 +2；經驗值 +4%。", "stats": {"focus": 2}, "xpPercent": 4}, {"id": "stripe", "branch": "focus", "path": "經驗", "tier": 2, "level": 7, "maxRank": 3, "icon": "🐅", "name": "條紋偽裝", "desc": "每級專注 +2；經驗值 +4%。", "stats": {"focus": 2}, "xpPercent": 4, "req": "gaze"}, {"id": "coin", "branch": "focus", "path": "經驗", "tier": 3, "level": 18, "maxRank": 3, "icon": "🪙", "name": "金幣嗅覺", "desc": "每級幸運 +3；全清額外 +5 XP。", "stats": {"luck": 3}, "allBonus": 5, "req": "stripe"}, {"id": "fate", "branch": "focus", "path": "經驗", "tier": 4, "level": 38, "maxRank": 3, "icon": "🔮", "name": "命運肉球", "desc": "每級幸運 +4；經驗值 +6%，解鎖傳說光環。", "stats": {"luck": 4}, "xpPercent": 6, "aura": "legend", "req": "coin"}, {"id": "curious", "branch": "focus", "path": "學習", "tier": 1, "level": 4, "maxRank": 3, "icon": "🔍", "name": "好奇寶寶", "desc": "每級專注 +3，什麼都要聞一聞。", "stats": {"focus": 3}}, {"id": "memory", "branch": "focus", "path": "學習", "tier": 2, "level": 10, "maxRank": 3, "icon": "🧠", "name": "記憶肉球", "desc": "每級專注 +3；經驗值 +2%。", "stats": {"focus": 3}, "xpPercent": 2, "req": "curious"}, {"id": "smart", "branch": "focus", "path": "學習", "tier": 3, "level": 21, "maxRank": 3, "icon": "💡", "name": "聰明腦袋", "desc": "每級專注 +4；每項習慣額外 +1 XP。", "stats": {"focus": 4}, "habitBonus": 1, "req": "memory"}, {"id": "scholar", "branch": "focus", "path": "學習", "tier": 4, "level": 41, "maxRank": 2, "icon": "🎓", "name": "貓咪學者", "desc": "每級專注 +6；經驗值 +4%。", "stats": {"focus": 6}, "xpPercent": 4, "req": "smart"}, {"id": "beckon", "branch": "focus", "path": "幸運", "tier": 1, "level": 7, "maxRank": 3, "icon": "🐾", "name": "招財貓掌", "desc": "每級幸運 +3，肉球招財。", "stats": {"luck": 3}}, {"id": "clover", "branch": "focus", "path": "幸運", "tier": 2, "level": 13, "maxRank": 3, "icon": "🍀", "name": "四葉幸運", "desc": "每級幸運 +3、親密 +1。", "stats": {"luck": 3, "intimacy": 1}, "req": "beckon"}, {"id": "star", "branch": "focus", "path": "幸運", "tier": 3, "level": 24, "maxRank": 3, "icon": "⭐", "name": "星光加持", "desc": "每級幸運 +3；全清額外 +4 XP。", "stats": {"luck": 3}, "allBonus": 4, "req": "clover"}, {"id": "fortune", "branch": "focus", "path": "幸運", "tier": 4, "level": 44, "maxRank": 2, "icon": "🧧", "name": "福星高照", "desc": "每級幸運 +6；每日首勝額外 +4 XP。", "stats": {"luck": 6}, "firstBonus": 4, "req": "star"}];
   let pendingMoneyCelebration=null;
   function defaultMoneyPet(){return {version:2,totalXp:0,skills:{},claimed:{},growthDays:[],history:[],photo:'pet',petCount:0,petDate:'',todayPetCount:0,createdAt:today()};}
   function ensureMoneyPet(){
@@ -765,38 +770,41 @@
     pet.petCount=Math.max(0,Number(pet.petCount)||0);
     pet.todayPetCount=Math.max(0,Number(pet.todayPetCount)||0);
     if((Number(pet.version)||1)<2){pet.photo='pet';pet.version=2;}
-    for(const id of Object.keys(pet.skills))if(!MONEY_SKILLS.some(s=>s.id===id))delete pet.skills[id];
+    for(const id of Object.keys(pet.skills)){const sk=MONEY_SKILLS.find(s=>s.id===id);if(!sk){delete pet.skills[id];continue;}pet.skills[id]=Math.min(sk.maxRank,Math.max(0,pet.skills[id]===true?1:Number(pet.skills[id])||0));if(!pet.skills[id])delete pet.skills[id];}
     return pet;
   }
-  const moneyXpForLevel=level=>100+(Math.max(1,level)-1)*40;
+  const moneyXpForLevel=level=>50+Math.max(1,level)*4;
   function moneyLevelInfo(totalXp){
     let level=1,rest=Math.max(0,Number(totalXp)||0);
-    while(rest>=moneyXpForLevel(level)){rest-=moneyXpForLevel(level);level++;}
+    while(level<100&&rest>=moneyXpForLevel(level)){rest-=moneyXpForLevel(level);level++;}
+    if(level>=100)return {level:100,into:0,need:0,percent:100};
     const need=moneyXpForLevel(level);
     return {level,into:rest,need,percent:Math.min(100,Math.round(rest/need*100))};
   }
   function moneyStage(level){
-    if(level>=12)return {name:'傳說級 Money',title:'命運肉球的守護者',frame:'legend'};
-    if(level>=8)return {name:'星夜守護者',title:'在你睡著時也守著日常',frame:'gold'};
-    if(level>=5)return {name:'默契獵手',title:'一個眼神就懂你的節奏',frame:'silver'};
-    if(level>=3)return {name:'熟悉搭檔',title:'開始主動來蹭你的手',frame:'bronze'};
+    if(level>=100)return {name:'傳說級 Money',title:'命運肉球的守護者，技能全滿',frame:'legend'};
+    if(level>=70)return {name:'星夜守護者',title:'在你睡著時也守著日常',frame:'gold'};
+    if(level>=45)return {name:'默契獵手',title:'一個眼神就懂你的節奏',frame:'silver'};
+    if(level>=25)return {name:'熟悉搭檔',title:'開始主動來蹭你的手',frame:'bronze'};
+    if(level>=10)return {name:'親密夥伴',title:'已經把你當自己人了',frame:'bronze'};
     return {name:'初見夥伴',title:'綠眼睛正好奇地看著你',frame:'starter'};
   }
   const moneySkillById=id=>MONEY_SKILLS.find(s=>s.id===id);
-  const moneyHasSkill=id=>!!ensureMoneyPet().skills[id];
+  const moneyHasSkill=id=>(Number(ensureMoneyPet().skills[id])||0)>0;
   function moneySkillPoints(){
     const pet=ensureMoneyPet(),info=moneyLevelInfo(pet.totalXp);
-    const spent=Object.keys(pet.skills).filter(id=>pet.skills[id]).length;
-    return Math.max(0,1+(info.level-1)-spent);
+    const spent=MONEY_SKILLS.reduce((a,sk)=>a+(Number(pet.skills[sk.id])||0),0);
+    return Math.max(0,Math.min(100,info.level)-spent);
   }
   function moneyEffects(){
     const pet=ensureMoneyPet(),fx={xpPercent:0,habitBonus:0,firstBonus:0,allBonus:0,streakBonus:0,stats:{intimacy:0,energy:0,focus:0,luck:0},aura:''};
     for(const skill of MONEY_SKILLS){
-      if(!pet.skills[skill.id])continue;
-      fx.xpPercent+=skill.xpPercent||0;fx.habitBonus+=skill.habitBonus||0;
-      fx.firstBonus+=skill.firstBonus||0;fx.allBonus+=skill.allBonus||0;fx.streakBonus+=skill.streakBonus||0;
+      const rank=Math.min(skill.maxRank,Number(pet.skills[skill.id])||0);
+      if(!rank)continue;
+      fx.xpPercent+=(skill.xpPercent||0)*rank;fx.habitBonus+=(skill.habitBonus||0)*rank;
+      fx.firstBonus+=(skill.firstBonus||0)*rank;fx.allBonus+=(skill.allBonus||0)*rank;fx.streakBonus+=(skill.streakBonus||0)*rank;
       if(skill.aura)fx.aura=skill.aura;
-      for(const [key,value] of Object.entries(skill.stats||{}))fx.stats[key]+=value;
+      for(const [key,value] of Object.entries(skill.stats||{}))fx.stats[key]+=value*rank;
     }
     return fx;
   }
@@ -875,7 +883,7 @@
   }
   function moneyXpBar(compact=false){
     const pet=ensureMoneyPet(),info=moneyLevelInfo(pet.totalXp);
-    return `<div class="money-xp ${compact?'compact':''}"><div class="money-xp-head"><span>Lv.${info.level}</span><span>${info.into} / ${info.need} XP</span></div><div class="money-xp-track" role="progressbar" aria-valuenow="${info.percent}" aria-valuemin="0" aria-valuemax="100" aria-label="Money 經驗值"><span style="width:${info.percent}%"></span></div></div>`;
+    return `<div class="money-xp ${compact?'compact':''}"><div class="money-xp-head"><span>Lv.${info.level}</span><span>${info.level>=100?'MAX':info.into+' / '+info.need+' XP'}</span></div><div class="money-xp-track" role="progressbar" aria-valuenow="${info.percent}" aria-valuemin="0" aria-valuemax="100" aria-label="Money 經驗值"><span style="width:${info.percent}%"></span></div></div>`;
   }
   function moneyMedia(photo,alt){
     if(photo.id==='pet')return `<img class="money-cutout" src="${MONEY_SIT}" alt="${escapeHTML(alt)}">`;
@@ -895,41 +903,89 @@
         ${moneyXpBar(true)}
         <div class="money-home-meta"><span>🔥 連續 ${moneyStreak()} 天</span><span>🎯 今日 ${state.done.length}/${state.due.length}</span>${points?`<span class="money-point-pill">✨ ${points} 技能點可用</span>`:''}</div>
       </div>
-      <button type="button" class="btn primary money-home-cta" data-tab="money">${points?'去點技能':'看 Money'}</button>
+      <button type="button" class="btn primary money-home-cta" data-tab="${points?'moneySkills':'money'}">${points?'去點技能':'看 Money'}</button>
     </section>`;
   }
   function moneyQuestList(){
     const state=moneyTodayState(),fx=moneyEffects();
     if(!state.due.length)return `<div class="empty">今天沒有排定的習慣。新增一個小習慣，明天起就能陪 Money 一起成長。</div><button type="button" class="btn primary" data-action="new-habit">＋ 新增習慣</button>`;
     return state.due.map(habit=>{
-      const pct=habitPercent(habit.id,today()),done=pct>=100;
+      const pct=habitPercent(habit.id,today()),done=pct>=100,target=habitTarget(habit),current=target?Math.round(target*pct/100):pct;
       const xp=Math.round((15+fx.habitBonus)*(1+fx.xpPercent/100));
       return `<div class="money-quest ${done?'done':''}">
         <span class="money-quest-check" aria-hidden="true">${done?'✓':'○'}</span>
-        <div class="money-quest-main"><strong>${escapeHTML(habit.name||'今日習慣')}</strong><small>${escapeHTML(habit.category||'生活')} · 進度 ${pct}% · 完成 +${xp} XP</small>
-        <div class="money-mini-track"><span style="width:${pct}%"></span></div></div>
-        ${done?'<span class="pill">已完成</span>':`<button type="button" class="btn primary small" data-action="money-complete-habit" data-id="${escapeHTML(habit.id)}">完成</button>`}
+        <div class="money-quest-main">
+          <div class="row between" style="align-items:flex-start"><strong>${escapeHTML(habit.name||'今日習慣')}</strong><strong class="habit-percent-${escapeHTML(habit.id)}">${pct}%</strong></div>
+          <small>${escapeHTML(habit.category||'生活')} · <span data-habitamount="${escapeHTML(habit.id)}">${target?current+' / '+target+' '+escapeHTML(habitUnit(habit)):'進度'}</span> · 完成 +${xp} XP</small>
+          <input type="range" min="0" max="100" step="1" value="${pct}" data-action="habit-progress" data-id="${escapeHTML(habit.id)}" data-date="${today()}" aria-label="${escapeHTML(habit.name||'今日習慣')}進度" style="padding:0;margin-top:8px;accent-color:var(--money-green)">
+          <div class="money-mini-track"><span data-progressbar="${escapeHTML(habit.id)}" style="width:${pct}%"></span></div>
+        </div>
       </div>`;
     }).join('');
   }
+  const moneySkillRank=id=>Math.max(0,Number(ensureMoneyPet().skills[id])||0);
   function moneySkillNode(skill){
     const pet=ensureMoneyPet(),level=moneyLevelInfo(pet.totalXp).level,points=moneySkillPoints();
-    const learned=!!pet.skills[skill.id];
-    const reqMet=!skill.req||!!pet.skills[skill.req];
+    const rank=moneySkillRank(skill.id),maxed=rank>=skill.maxRank;
+    const reqMet=!skill.req||moneySkillRank(skill.req)>0;
     const levelMet=level>=skill.level;
-    const available=!learned&&reqMet&&levelMet&&points>0;
-    const state=learned?'learned':available?'available':'locked';
-    const hint=learned?'已學會，點我施放':!reqMet?'需先學「'+moneySkillById(skill.req).name+'」':!levelMet?'需要 Lv.'+skill.level:points<1?'升級獲得技能點':'點一下學會';
-    return `<button type="button" class="money-skill ${state}" data-action="money-learn-skill" data-id="${skill.id}" ${learned?'aria-pressed="true"':''} aria-label="${escapeHTML(skill.name)}，${escapeHTML(hint)}">
+    const canLearn=!maxed&&reqMet&&levelMet&&points>0;
+    const state=maxed?'learned':rank>0?'learned':canLearn?'available':'locked';
+    const hint=maxed?'已點滿':!reqMet?'需先學「'+moneySkillById(skill.req).name+'」':!levelMet?'需要 Lv.'+skill.level:points<1?'升級獲得技能點':'';
+    const pips=Array.from({length:skill.maxRank},(_,i)=>`<i class="${i<rank?'on':''}"></i>`).join('');
+    return `<div class="money-skill ${state}">
       <span class="money-skill-icon">${skill.icon}</span>
       <strong>${escapeHTML(skill.name)}</strong>
+      <span class="money-rank-pips" aria-label="等級 ${rank}/${skill.maxRank}">${pips}</span>
       <small>${escapeHTML(skill.desc)}</small>
-      <span class="money-skill-state">${learned?'✓ 已學會 · ▶ 點我施放':available?'✨ 消耗 1 點學會':'🔒 '+escapeHTML(hint)}</span>
-    </button>`;
+      ${hint?`<span class="money-skill-state">🔒 ${escapeHTML(hint)}</span>`:''}
+      <div class="money-skill-actions">
+        ${maxed?'<span class="money-skill-state">✓ 已點滿</span>':`<button type="button" class="btn primary small" data-action="money-learn-skill" data-id="${skill.id}" ${canLearn?'':'disabled'}>${rank?'⬆ 升級':'✨ 學習'}（1點）</button>`}
+        ${rank?`<button type="button" class="btn small" data-action="money-use-skill" data-id="${skill.id}">▶ 使用</button>`:''}
+      </div>
+    </div>`;
+  }
+  function moneySkillsPage(){
+    const pet=ensureMoneyPet(),info=moneyLevelInfo(pet.totalXp),points=moneySkillPoints(),fx=moneyEffects();
+    const learned=MONEY_SKILLS.filter(sk=>moneySkillRank(sk.id)>0);
+    const spent=MONEY_SKILLS.reduce((a,sk)=>a+moneySkillRank(sk.id),0);
+    const totalRanks=MONEY_SKILLS.reduce((a,sk)=>a+sk.maxRank,0);
+    return `<div class="money-page">
+      <section class="card money-skill-hero">
+        <div class="section-head"><h2>🌳 Money 技能樹</h2><span class="pill ${points?'money-point-pill':''}">✨ ${points} 技能點</span></div>
+        <p class="subtle">Money 目前 Lv.${info.level}/100，已投入 ${spent}/${totalRanks} 點，學會 ${learned.length}/${MONEY_SKILLS.length} 種技能${fx.xpPercent?'，經驗加成 +'+fx.xpPercent+'%':''}。升到 Lv.100 時剛好獲得 100 點，可以把 36 種技能全部點滿。</p>
+        ${moneyXpBar()}
+        ${learned.length?`<div class="money-skill-usebar" aria-label="使用已學會技能">${learned.map(sk=>`<button type="button" data-action="money-use-skill" data-id="${sk.id}">${sk.icon} 使用「${escapeHTML(sk.name)}」</button>`).join('')}</div><p class="subtle">點「使用」，Money 會從螢幕外跑進來表演該技能。</p>`:'<p class="subtle">用初始技能點學第一個技能，Money 就能跑出來表演了。</p>'}
+        ${spent?'<button type="button" class="btn small" data-action="money-reset-skills">↩ 洗點重配（退回所有技能點）</button>':''}
+      </section>
+      ${MONEY_BRANCHES.map(branch=>{
+        const paths=[...new Set(MONEY_SKILLS.filter(s=>s.branch===branch.id).map(s=>s.path))];
+        return `<section class="card money-skill-card">
+          <div class="section-head"><h3>${branch.icon} ${branch.name}</h3><span class="pill">${MONEY_SKILLS.filter(s=>s.branch===branch.id&&moneySkillRank(s.id)>0).length}/12 種</span></div>
+          <p class="subtle">${branch.desc}</p>
+          <div class="money-tree money-tree-3">
+            ${paths.map(path=>`<div class="money-branch branch-${branch.id}"><div class="money-branch-head"><strong>${escapeHTML(path)}</strong></div>${MONEY_SKILLS.filter(s=>s.branch===branch.id&&s.path===path).map(moneySkillNode).join('<div class="money-branch-link" aria-hidden="true"></div>')}</div>`).join('')}
+          </div>
+        </section>`;
+      }).join('')}
+    </div>`;
+  }
+  let moneyHistoryQuery='';
+  function moneyHistoryItems(){
+    const pet=ensureMoneyPet(),q=moneyHistoryQuery.trim().toLowerCase();
+    const all=q?pet.history.filter(item=>(String(item.label||'')+' '+String(item.date||'')).toLowerCase().includes(q)):pet.history;
+    return {all,shown:all.slice(0,5)};
+  }
+  function moneyHistoryListHtml(){
+    const {all,shown}=moneyHistoryItems();
+    if(!shown.length)return empty(moneyHistoryQuery?'找不到符合搜尋的成長紀錄。':'完成第一項今日習慣，Money 的成長紀錄就會出現在這裡。');
+    return shown.map(item=>`<div class="item"><div class="item-main"><strong>${escapeHTML(item.label)}</strong><div class="meta">${escapeHTML(item.date)}</div></div><span class="pill">${Number(item.xp)>0?'+'+Number(item.xp)+' XP':'紀錄'}</span></div>`).join('')
+      +(all.length>5?`<p class="footnote">顯示前 5 筆，共 ${all.length} 筆符合${moneyHistoryQuery?'搜尋':''}的紀錄，可用搜尋找更早的紀錄。</p>`:'');
   }
   function moneyPage(){
     const pet=ensureMoneyPet(),info=moneyLevelInfo(pet.totalXp),stage=moneyStage(info.level),stats=moneyStats(),mood=moneyMood(),points=moneySkillPoints(),photo=moneyPhoto(),fx=moneyEffects();
-    const learnedCount=Object.keys(pet.skills).filter(id=>pet.skills[id]).length;
+    const learnedCount=MONEY_SKILLS.filter(sk=>moneySkillRank(sk.id)>0).length;
+    const spent=MONEY_SKILLS.reduce((a,sk)=>a+moneySkillRank(sk.id),0);
     const last7=Array.from({length:7},(_,i)=>{const d=safeDate(today());d.setDate(d.getDate()-(6-i));return dateKey(d);});
     return `<div class="money-page">
       <section class="money-stage frame-${stage.frame} ${fx.aura?'aura-'+fx.aura:''}">
@@ -944,12 +1000,12 @@
         <div class="money-speech" id="moneySpeech">${mood.icon} ${escapeHTML(mood.line)}</div>
         ${moneyXpBar()}
         <div class="money-stage-meta"><span>🔥 連續成長 ${moneyStreak()} 天</span><span>📅 累計 ${pet.growthDays.length} 天</span><span>🤲 摸摸 ${pet.petCount} 次</span></div>
-        <p class="money-pet-hint">點 Money 的照片可以摸摸他</p>
+        <p class="money-pet-hint">點 Money 可以摸摸他</p>
       </section>
 
       <section class="card money-quest-card">
         <div class="section-head"><h3>🎯 今日任務</h3><span class="pill">${moneyTodayState().done.length}/${moneyTodayState().due.length} 完成</span></div>
-        <p class="subtle">每天只要完成任一項今日習慣，Money 就會成長；每完成一項都有經驗值，全清再加碼。</p>
+        <p class="subtle">每天只要完成任一項今日習慣，Money 就會成長。拉動進度條記錄完成度，拉到 100% 就獲得經驗值。</p>
         <div class="money-quest-list">${moneyQuestList()}</div>
         <div class="money-reward-rules"><span>🌱 每日首勝 +${Math.round((20+fx.firstBonus)*(1+fx.xpPercent/100))} XP</span><span>✅ 每項習慣 +${Math.round((15+fx.habitBonus)*(1+fx.xpPercent/100))} XP</span><span>🏆 全清 +${Math.round((25+fx.allBonus)*(1+fx.xpPercent/100))} XP</span></div>
       </section>
@@ -957,36 +1013,22 @@
       <section class="card">
         <div class="section-head"><h3>💪 Money 的狀態</h3><span class="pill">${mood.icon} ${escapeHTML(mood.label)}</span></div>
         <div class="money-stats">
-          ${[['💗','親密',stats.intimacy],['⚡','活力',stats.energy],['👀','專注',stats.focus],['🍀','幸運',stats.luck]].map(([icon,label,value])=>`<div class="money-stat"><div><span>${icon} ${label}</span><strong>${value}</strong></div><div class="money-mini-track"><span style="width:${Math.min(100,value/1.2)}%"></span></div></div>`).join('')}
+          ${[['💗','親密',stats.intimacy],['⚡','活力',stats.energy],['👀','專注',stats.focus],['🍀','幸運',stats.luck]].map(([icon,label,value])=>`<div class="money-stat"><div><span>${icon} ${label}</span><strong>${value}</strong></div><div class="money-mini-track"><span style="width:${Math.min(100,value/2.4)}%"></span></div></div>`).join('')}
         </div>
         <div class="money-week" aria-label="最近七天成長紀錄">${last7.map(date=>`<div class="${pet.growthDays.includes(date)?'grown':''} ${date===today()?'today':''}"><span>${pet.growthDays.includes(date)?'🐾':'·'}</span><small>${['日','一','二','三','四','五','六'][safeDate(date).getDay()]}</small></div>`).join('')}</div>
       </section>
 
-      <section class="card money-skill-card" id="moneySkills">
+      <section class="card money-skill-entry">
         <div class="section-head"><h3>🌳 技能樹</h3><span class="pill ${points?'money-point-pill':''}">✨ ${points} 技能點</span></div>
-        <p class="subtle">初始有 1 點天賦，之後每次升級再 +1 點。已學會 ${learnedCount}/${MONEY_SKILLS.length} 個技能${fx.xpPercent?'，目前經驗加成 +'+fx.xpPercent+'%':''}。</p>
-        ${learnedCount?`<div class="money-skill-usebar" aria-label="使用已學會技能">${MONEY_SKILLS.filter(sk=>pet.skills[sk.id]).map(sk=>`<button type="button" data-action="money-use-skill" data-id="${sk.id}">${sk.icon} 使用「${escapeHTML(sk.name)}」</button>`).join('')}</div><p class="subtle">點已學會的技能，Money 會從螢幕外跑進來表演給你看。</p>`:''}
-        <div class="money-tree">
-          ${MONEY_BRANCHES.map(branch=>`<div class="money-branch branch-${branch.id}"><div class="money-branch-head"><span>${branch.icon}</span><strong>${branch.name}</strong><small>${branch.desc}</small></div>${MONEY_SKILLS.filter(s=>s.branch===branch.id).map(moneySkillNode).join('<div class="money-branch-link" aria-hidden="true"></div>')}</div>`).join('')}
-        </div>
-        ${learnedCount?'<button type="button" class="btn small" data-action="money-reset-skills">↩ 洗點重配（退回所有技能點）</button>':''}
+        <p class="subtle">已學會 ${learnedCount}/36 種技能，已投入 ${spent}/100 點。Lv.100 時剛好點滿全部技能。</p>
+        <button type="button" class="btn primary" data-tab="moneySkills" style="width:100%;padding:14px">進入技能樹頁面 →</button>
       </section>
 
-      <section class="card">
-        <div class="section-head"><h3>📸 Money 回憶相簿</h3><span class="pill">升級解鎖</span></div>
-        <div class="money-gallery">
-          ${MONEY_PHOTOS.map(p=>{const unlocked=info.level>=p.unlock;return `<button type="button" class="money-photo ${unlocked?'':'locked'} ${photo.id===p.id?'selected':''}" data-action="money-select-photo" data-id="${p.id}" ${unlocked?'':'disabled'} aria-label="${unlocked?'使用照片 '+escapeHTML(p.label):'Lv.'+p.unlock+' 解鎖'}">
-            <img src="${p.src}" alt="${unlocked?escapeHTML(p.label):'尚未解鎖的 Money 照片'}" loading="lazy">
-            <span>${unlocked?escapeHTML(p.label):'🔒 Lv.'+p.unlock+' 解鎖'}</span>
-          </button>`;}).join('')}
-        </div>
-        <p class="footnote">點已解鎖的照片，就能換成 Money 的主形象。</p>
-      </section>
-
-      <section class="card">
-        <div class="section-head"><h3>🧾 成長紀錄</h3><span class="pill">累計 ${pet.totalXp} XP</span></div>
-        ${pet.history.length?pet.history.slice(0,8).map(item=>`<div class="item"><div class="item-main"><strong>${escapeHTML(item.label)}</strong><div class="meta">${escapeHTML(item.date)}</div></div><span class="pill">+${Number(item.xp)||0} XP</span></div>`).join(''):empty('完成第一項今日習慣，Money 的成長紀錄就會出現在這裡。')}
-      </section>
+      <details class="clean money-history-card">
+        <summary>🧾 成長紀錄（累計 ${pet.totalXp} XP）</summary>
+        <div class="field" style="margin:12px 0 4px"><label for="moneyHistorySearch">搜尋歷史成長紀錄</label><input id="moneyHistorySearch" type="search" placeholder="輸入關鍵字或日期，例如：呼嚕、2026-12" value="${escapeHTML(moneyHistoryQuery)}"></div>
+        <div id="moneyHistoryList">${moneyHistoryListHtml()}</div>
+      </details>
     </div>`;
   }
   function showMoneyCelebration(){
@@ -1035,6 +1077,33 @@
     coin:{pose:'sit',fx:'🪙',line:'金幣嗅覺發動，Money 幫你招財！',motion:'coin'},
     fate:{pose:'sit',fx:'🔮',line:'命運肉球一拍，好運自己走過來。',motion:'fate'}
   };
+
+  Object.assign(MONEY_SKILL_PERFORMANCE,{
+    headbutt:{pose:'sit',fx:'💗',line:'（用頭頂蹭你）就是要你摸我。',motion:'purr'},
+    belly:{pose:'sit',fx:'🌀',line:'翻肚了！這是只給你的信任。',motion:'lap'},
+    knead:{pose:'sit',fx:'🍞',line:'踩踩踩，按摩服務開始。',motion:'purr'},
+    follow:{pose:'run',fx:'👣',line:'你去哪，我就跟到哪。',motion:'patrol'},
+    watch:{pose:'sit',fx:'🚪',line:'我在門口守著，等你回家。',motion:'gaze'},
+    warm:{pose:'sit',fx:'🧦',line:'腳借我靠一下，暖暖的。',motion:'lap'},
+    heal:{pose:'sit',fx:'🩹',line:'心情不好嗎？我陪你。',motion:'purr'},
+    guardian:{pose:'sit',fx:'🪽',line:'守護天使貓，隨時在你身邊。',motion:'fate'},
+    stalk:{pose:'run',fx:'👁️',line:'悄悄地……靠近目標……',motion:'patrol'},
+    pounce:{pose:'run',fx:'🎯',line:'鎖定目標，飛撲！',motion:'jump'},
+    feather:{pose:'run',fx:'🪶',line:'羽毛在哪裡？抓到了！',motion:'jump'},
+    hunter:{pose:'run',fx:'🏹',line:'王牌獵手出擊，百發百中。',motion:'sprint'},
+    stretch:{pose:'sit',fx:'🧘',line:'伸個懶腰，今天也要有活力。',motion:'lap'},
+    climb:{pose:'run',fx:'🪜',line:'櫃子頂端，我來了！',motion:'jump'},
+    zoom:{pose:'run',fx:'💨',line:'半夜暴衝模式，開啟！',motion:'wind'},
+    athlete:{pose:'run',fx:'🏅',line:'運動健將 Money，衝啊！',motion:'sprint'},
+    curious:{pose:'sit',fx:'🔍',line:'這是什麼？聞一聞、看一看。',motion:'gaze'},
+    memory:{pose:'sit',fx:'🧠',line:'我都記得喔，你的習慣我最清楚。',motion:'gaze'},
+    smart:{pose:'sit',fx:'💡',line:'聰明腦袋轉一轉，問題解決。',motion:'fate'},
+    scholar:{pose:'sit',fx:'🎓',line:'貓咪學者登場，知識就是力量。',motion:'fate'},
+    beckon:{pose:'sit',fx:'🐾',line:'招財貓掌，財運滾滾來。',motion:'collar'},
+    clover:{pose:'sit',fx:'🍀',line:'四葉幸運送給你。',motion:'coin'},
+    star:{pose:'sit',fx:'⭐',line:'星光加持，今天閃閃發亮。',motion:'fate'},
+    fortune:{pose:'sit',fx:'🧧',line:'福星高照，好運跟著你。',motion:'coin'}
+  });
   function performMoneySkill(skill){
     if(!skill||document.querySelector('.money-performance'))return;
     const show=MONEY_SKILL_PERFORMANCE[skill.id]||{pose:'sit',fx:skill.icon,line:skill.desc,motion:'purr'};
@@ -1063,6 +1132,64 @@
     setTimeout(close,5600);
     if(navigator.vibrate&&skill.id==='purr')navigator.vibrate([60,40,60,40,120]);
   }
+
+  // V66: 首頁自由走動的 Money（立體感：深度縮放、方向翻轉、地面陰影）
+  let moneyRoamTimer=0,moneyRoamState=null;
+  function stopMoneyRoam(){if(moneyRoamTimer){clearTimeout(moneyRoamTimer);moneyRoamTimer=0;}moneyRoamState=null;}
+  function startMoneyRoam(){
+    stopMoneyRoam();
+    const el=document.querySelector('#moneyRoamer');
+    if(!el||window.matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+    const img=el.querySelector('img'),bubble=el.querySelector('.roamer-bubble');
+    let x=18+Math.random()*40,depth=0.55+Math.random()*0.4,dir=1;
+    const place=(animateMs)=>{
+      const w=window.innerWidth,h=window.innerHeight;
+      const scale=0.72+depth*0.55;
+      const bottom=92+(1-depth)*Math.min(150,h*0.2);
+      el.style.transition=animateMs?`transform ${animateMs}ms cubic-bezier(.35,.7,.35,1)`:'none';
+      el.style.transform=`translate(${x/100*w}px,0)`;
+      el.style.bottom=bottom+'px';
+      img.style.width=Math.round(118*scale)+'px';
+      el.style.zIndex=depth>0.72?'7':'4';
+      img.style.transform=`scaleX(${dir})`;
+    };
+    place(0);
+    const step=()=>{
+      if(!document.body.contains(el)){stopMoneyRoam();return;}
+      const sit=Math.random()<0.34;
+      if(sit){
+        img.src=MONEY_SIT;el.classList.add('sitting');
+        if(Math.random()<0.4){bubble.textContent=['喵～','今天也要打卡喔','呼嚕呼嚕','看我看我'][Math.floor(Math.random()*4)];bubble.classList.add('show');setTimeout(()=>bubble.classList.remove('show'),2200);}
+        moneyRoamTimer=setTimeout(step,2400+Math.random()*2200);
+      }else{
+        el.classList.remove('sitting');
+        const nextX=2+Math.random()*76;
+        dir=nextX>=x?1:-1;
+        const dist=Math.abs(nextX-x);
+        depth=Math.max(0.15,Math.min(1,depth+(Math.random()-0.5)*0.55));
+        x=nextX;
+        img.src=MONEY_RUN;
+        place(Math.max(1400,dist*95));
+        moneyRoamTimer=setTimeout(step,Math.max(1600,dist*95)+250);
+      }
+    };
+    moneyRoamTimer=setTimeout(step,700);
+    el.addEventListener('click',()=>{
+      bubble.textContent='😽 呼嚕呼嚕……';bubble.classList.add('show');
+      el.classList.remove('roamer-jump');void el.offsetWidth;el.classList.add('roamer-jump');
+      const pet=ensureMoneyPet();
+      if(pet.petDate!==today()){pet.petDate=today();pet.todayPetCount=0;}
+      pet.petCount++;pet.todayPetCount++;save().catch(()=>{});
+      setTimeout(()=>bubble.classList.remove('show'),2200);
+    });
+  }
+  document.addEventListener('input',e=>{
+    if(e.target.id==='moneyHistorySearch'){
+      moneyHistoryQuery=e.target.value;
+      const list=document.querySelector('#moneyHistoryList');
+      if(list)list.innerHTML=moneyHistoryListHtml();
+    }
+  });
 
   // V42：快速入口從已啟用服務依固定順序選出前三項，「更多」固定最後。
   const quickEntryOptions=[
@@ -1098,7 +1225,7 @@
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshDisplayedDate();});
   function home(){
     const open=data.todos.filter(t=>!t.done),due=data.habits.filter(h=>habitDue(h,today())),completed=due.filter(h=>habitPercent(h.id,today())===100).length,upcoming=upcomingSubscriptions();
-    return `${moneyHomeCard()}<section class="hero" aria-labelledby="homeOverviewTitle"><div class="hero-cover"><h2 id="homeOverviewTitle" class="overview-date-heading">${homeDateMarkup()}</h2><div class="hero-stats">${serviceEnabled('tasks')?`<button type="button" class="stat" data-action="home-detail" data-id="open"><strong>${open.length}</strong><span>待完成事項</span></button>`:''}${serviceEnabled('habits')?`<button type="button" class="stat" data-action="home-detail" data-id="habits"><strong>${completed}/${due.length}</strong><span>今日習慣</span></button>`:''}${serviceEnabled('subscriptions')?`<button type="button" class="stat stat-subscriptions" data-action="home-detail" data-id="subscriptions"><strong>${upcoming.length}<small> 筆</small></strong><span>即將到期訂閱</span></button>`:''}</div></div></section><section class="quick-entry-section" aria-labelledby="quickEntryTitle"><div class="section-head"><h2 id="quickEntryTitle">快速入口</h2></div><div class="quick-entry-watermark">${quickEntryTiles()}</div></section><div class="footnote">資料儲存在目前裝置，請定期匯出 JSON 備份。</div>`;
+    return `${moneyHomeCard()}<button type="button" id="moneyRoamer" aria-label="摸摸正在散步的 Money"><span class="roamer-bubble"></span><img src="${MONEY_RUN}" alt="Money 正在畫面上散步"></button><section class="hero" aria-labelledby="homeOverviewTitle"><div class="hero-cover"><h2 id="homeOverviewTitle" class="overview-date-heading">${homeDateMarkup()}</h2><div class="hero-stats">${serviceEnabled('tasks')?`<button type="button" class="stat" data-action="home-detail" data-id="open"><strong>${open.length}</strong><span>待完成事項</span></button>`:''}${serviceEnabled('habits')?`<button type="button" class="stat" data-action="home-detail" data-id="habits"><strong>${completed}/${due.length}</strong><span>今日習慣</span></button>`:''}${serviceEnabled('subscriptions')?`<button type="button" class="stat stat-subscriptions" data-action="home-detail" data-id="subscriptions"><strong>${upcoming.length}<small> 筆</small></strong><span>即將到期訂閱</span></button>`:''}</div></div></section><section class="quick-entry-section" aria-labelledby="quickEntryTitle"><div class="section-head"><h2 id="quickEntryTitle">快速入口</h2></div><div class="quick-entry-watermark">${quickEntryTiles()}</div></section><div class="footnote">資料儲存在目前裝置，請定期匯出 JSON 備份。</div>`;
   }
   function homeDetailContent(){
     const titles={open:'待完成事項',habits:'今日習慣',subscriptions:'即將到期訂閱'};
@@ -1369,7 +1496,7 @@
   function subscriptionDetail(){const sub=data.subscriptions.find(x=>x.id===selectedSubscriptionId);if(!sub)return `<div class="section-head"><h2>訂閱詳情</h2></div><div class="card">${empty('找不到這項訂閱，可能已刪除。')}</div>`;const b=billingDates(sub);const cycle=({day:'每日',week:'每週',month:'每月',quarter:'每季',year:'每年'})[sub.billingCycle]||'每月';return `<div class="card subscription-detail-head"><div class="subscription-symbol">${escapeHTML((sub.name||'訂').trim().slice(0,1))}</div><h2>${escapeHTML(sub.name)}</h2><div class="subscription-detail-price">${subMoney(sub.price,sub.currency)}</div><span class="pill">${b.ended?'已結束':'訂閱中'} · ${cycle}</span></div><section class="card"><h3>扣款週期時間軸</h3>${billingFlow(sub)}<div class="footnote">依訂閱起始日與週期推算，實際扣款時間以服務商帳單為準。</div></section><section class="card"><h3>訂閱詳情</h3><div class="subscription-info"><span>扣款週期</span><strong>${cycle}</strong><span>訂閱起始日</span><strong>${escapeHTML(sub.startDate||'未設定')}</strong><span>本期訂閱終止日（自動計算）</span><strong>${escapeHTML(b.autoEnd)}</strong><span>實際取消／停訂日期</span><strong>${escapeHTML(sub.endDate||'未設定，持續續訂')}</strong><span>本期開始日</span><strong>${escapeHTML(b.periodStart)}</strong><span>本期到期日</span><strong>${escapeHTML(b.periodEnd)}</strong><span>前次扣款日</span><strong>${escapeHTML(b.prev||'尚無')}</strong><span>下次扣款日（本期終止日）</span><strong>${escapeHTML(b.next||'無下次扣款')}</strong><span>扣款提醒</span><strong>${sub.reminderEnabled?'開啟（前景提醒）':'未開啟'}</strong></div>${sub.note?`<div class="subscription-note"><strong>備註</strong><p>${escapeHTML(sub.note)}</p></div>`:''}</section><div class="row" style="justify-content:flex-end;gap:10px"><button class="btn" data-action="edit-sub" data-id="${escapeHTML(sub.id)}">編輯</button><button class="btn danger" data-action="delete-sub" data-id="${escapeHTML(sub.id)}">刪除</button></div><p class="footnote">扣款日期依起始日及扣款週期推算；實際請依服務商帳單為準。</p>`;}
 
   function editSubscription(item=null){const fullField=(...args)=>field(...args).replace('<div class="field ', '<div class="field full ');const opts=(name,options,value)=>`<div class="field"><label>${name==='currency'?'幣別':'扣款週期'}</label><select name="${name}">${options.map(([v,t])=>`<option value="${v}" ${v===value?'selected':''}>${t}</option>`).join('')}</select></div>`;modalForm(item?'編輯訂閱':'新增訂閱',field('服務名稱','name','例如：影音平台','text',item?.name||'')+field('價格','price','','number',item?String(item.price??''):'')+opts('currency',[['TWD','台幣 TWD'],['USD','美金 USD'],['JPY','日幣 JPY']],item?.currency||'TWD')+opts('billingCycle',[['day','日'],['week','週'],['month','月'],['quarter','季'],['year','年']],item?.billingCycle||'year')+fullField('訂閱起始日期','startDate','','date',item?.startDate||today()) +`<div class="field full"><label>本期訂閱終止日期（依週期自動計算）</label><input id="subAutoEnd" type="date" readonly><div class="subtle">本期終止日期即顯示的下次扣款日期；如會自動續訂，日期會依當前週期更新。</div></div>`+fullField('實際取消／停訂日期（選填）','endDate','','date',item?.endDate||'')+`<div class="field full subtle">未填終止日期表示持續續訂；每期到期日與本期終止日由起始日及扣款週期自動計算。</div>`+`<div class="field full"><label class="checkline"><input type="checkbox" name="reminderEnabled" ${item?.reminderEnabled?'checked':''}><span class="checkline-text">下次扣款提醒（App 開啟時檢查）</span></label></div>`+field('備註','note','選填','textarea',item?.note||''),async fd=>{const name=String(fd.get('name')||'').trim(),startDate=fd.get('startDate')||today(),endDate=fd.get('endDate')||'';if(endDate&&endDate<startDate){alert('取消日期不得早於開始日期');throw new Error('日期錯誤');}const vals={name,price:Math.max(0,Number(fd.get('price'))||0),currency:fd.get('currency')||'TWD',billingCycle:fd.get('billingCycle')||'year',startDate,endDate,reminderEnabled:fd.get('reminderEnabled')==='on',note:fd.get('note')||''};if(item)Object.assign(item,vals);else data.subscriptions.push({id:uid(),...vals});});$('#modalForm').classList.add('subscription-form');$('#modalForm textarea[name=note]').rows=2;}
-  function more(){return serviceTiles(`<div class="section-head"><h2>更多功能</h2></div><div class="grid" style="margin-bottom:12px"><button class="tile" data-tab="money" style="grid-column:1/-1"><span class="emoji">🐾</span><strong>Money 養成</strong><small>完成今日習慣，讓 Money 成長、升級、點技能</small></button></div>${orderControls()}<div class="grid sortable-grid ${!orderLocked?'gf-order-mode':''}" data-sort-grid="services"><button class="tile" data-tab="tasks"><span class="emoji">✓</span><strong>待辦事項</strong><small>規劃待辦</small></button><button class="tile" data-tab="journal"><span class="emoji">▤</span><strong>生活紀錄</strong><small>撰寫、查閱、編輯與刪除日誌</small></button><button class="tile" data-tab="trips"><span class="emoji">⌁</span><strong>行前準備</strong><small>露營、登山、旅行</small></button><button class="tile" data-tab="habits"><span class="emoji">◷</span><strong>習慣追蹤</strong><small>管理目標進度</small></button><button class="tile" data-tab="subscriptions"><span class="emoji">◇</span><strong>訂閱管理</strong><small>費用與扣款日期</small></button><button class="tile" data-tab="car"><span class="emoji">↗</span><strong>汽車管理</strong><small>保養、里程與支出</small></button><button class="tile" data-tab="reports"><span class="emoji">▥</span><strong>月報表</strong><small>每月紀錄摘要</small></button><button class="tile" data-tab="foods"><span class="emoji">🍽</span><strong>寵物支出</strong><small>貓砂、飼料、醫護與用品</small></button></div><div class="section-head"><h2>管理</h2></div><div class="grid"><button type="button" class="tile" data-tab="backupManagement"><span class="emoji">💾</span><strong>備份管理</strong><small>資料匯入匯出、Google 雲端備份</small></button><button type="button" class="tile" data-tab="notifications"><span class="emoji">🔔</span><strong>通知</strong><small>提醒與通知權限</small></button></div><div class="card"><h3>關於 Personal Secretary</h3><div class="subtle">第 65.0 版（Money 本人角色 + 技能表演） · 本機儲存，可選用 Firebase 免費雲端備份與還原，無廣告。</div></div>`);}
+  function more(){return serviceTiles(`<div class="section-head"><h2>更多功能</h2></div><div class="grid" style="margin-bottom:12px"><button class="tile" data-tab="money" style="grid-column:1/-1"><span class="emoji">🐾</span><strong>Money 養成</strong><small>完成今日習慣，讓 Money 成長、升級、點技能</small></button></div>${orderControls()}<div class="grid sortable-grid ${!orderLocked?'gf-order-mode':''}" data-sort-grid="services"><button class="tile" data-tab="tasks"><span class="emoji">✓</span><strong>待辦事項</strong><small>規劃待辦</small></button><button class="tile" data-tab="journal"><span class="emoji">▤</span><strong>生活紀錄</strong><small>撰寫、查閱、編輯與刪除日誌</small></button><button class="tile" data-tab="trips"><span class="emoji">⌁</span><strong>行前準備</strong><small>露營、登山、旅行</small></button><button class="tile" data-tab="habits"><span class="emoji">◷</span><strong>習慣追蹤</strong><small>管理目標進度</small></button><button class="tile" data-tab="subscriptions"><span class="emoji">◇</span><strong>訂閱管理</strong><small>費用與扣款日期</small></button><button class="tile" data-tab="car"><span class="emoji">↗</span><strong>汽車管理</strong><small>保養、里程與支出</small></button><button class="tile" data-tab="reports"><span class="emoji">▥</span><strong>月報表</strong><small>每月紀錄摘要</small></button><button class="tile" data-tab="foods"><span class="emoji">🍽</span><strong>寵物支出</strong><small>貓砂、飼料、醫護與用品</small></button></div><div class="section-head"><h2>管理</h2></div><div class="grid"><button type="button" class="tile" data-tab="backupManagement"><span class="emoji">💾</span><strong>備份管理</strong><small>資料匯入匯出、Google 雲端備份</small></button><button type="button" class="tile" data-tab="notifications"><span class="emoji">🔔</span><strong>通知</strong><small>提醒與通知權限</small></button></div><div class="card"><h3>關於 Personal Secretary</h3><div class="subtle">第 66.0 版（Money 自由走動 + 36 技能） · 本機儲存，可選用 Firebase 免費雲端備份與還原，無廣告。</div></div>`);}
   function setupSortableTiles(){
     if(currentTab!=='more')return;
     const grid=document.querySelector('#view .sortable-grid');if(!grid)return;
@@ -1420,7 +1547,7 @@
   window.addEventListener('scroll',scheduleHomeWatermark,{passive:true});
   window.addEventListener('resize',scheduleHomeWatermark,{passive:true});
   window.visualViewport?.addEventListener('resize',scheduleHomeWatermark,{passive:true});
-  function render(){navRender();const renderers={home,money:moneyPage,overviewDetail:homeDetailContent,tasks,habits,journal,journalHistory,journalDetail,trips,car,reports,subscriptions,subscriptionDetail,foods:petExpenses,petHistory,more,settings,backupManagement,notifications,carHistory};if(!serviceEnabled(serviceForPage(currentTab)))currentTab='home';document.body.dataset.page=currentTab==='home'?'home':'inner';const dateSlot=$('.header-date-slot');dateSlot.hidden=true;dateSlot.innerHTML='';$('#view').innerHTML=(currentTab==='home'?'':`<div class="page-back"><button class="btn small" data-action="page-back">返回上一頁</button></div>`)+(renderers[currentTab]||home)();applyIcons(document);setupSortableTiles();updateHomeWatermark();document.querySelectorAll('.money-home-photo video,.money-portrait video').forEach(v=>{v.muted=true;const pr=v.play&&v.play();if(pr&&pr.catch)pr.catch(()=>{});});}
+  function render(){navRender();const renderers={home,money:moneyPage,moneySkills:moneySkillsPage,overviewDetail:homeDetailContent,tasks,habits,journal,journalHistory,journalDetail,trips,car,reports,subscriptions,subscriptionDetail,foods:petExpenses,petHistory,more,settings,backupManagement,notifications,carHistory};if(!serviceEnabled(serviceForPage(currentTab)))currentTab='home';document.body.dataset.page=currentTab==='home'?'home':'inner';const dateSlot=$('.header-date-slot');dateSlot.hidden=true;dateSlot.innerHTML='';$('#view').innerHTML=(currentTab==='home'?'':`<div class="page-back"><button class="btn small" data-action="page-back">返回上一頁</button></div>`)+(renderers[currentTab]||home)();applyIcons(document);setupSortableTiles();updateHomeWatermark();document.querySelectorAll('.money-home-photo video,.money-portrait video').forEach(v=>{v.muted=true;const pr=v.play&&v.play();if(pr&&pr.catch)pr.catch(()=>{});});if(currentTab==='home')startMoneyRoam();else stopMoneyRoam();}
   function modalForm(title,fields,onSave){const old=$('#modal');if(old)old.remove();const div=document.createElement('div');div.id='modal';div.style.cssText='position:fixed;inset:0;z-index:20;background:#26180f88;display:grid;align-items:end;justify-items:center;padding:12px';div.innerHTML=`<div style="background:var(--bg);width:min(560px,100%);max-height:90dvh;overflow:auto;border-radius:22px;padding:18px"><div class="row between"><h2 style="font-size:20px;margin:0 0 14px">${title}</h2><button class="textbtn" type="button" data-close>關閉 ✕</button></div><form id="modalForm"><div class="formgrid">${fields}</div><div class="actions"><button type="button" class="btn" data-close>取消</button><button class="btn primary" type="submit">儲存</button></div></form></div>`;document.body.append(div);div.querySelectorAll('input[type=number]').forEach(input=>{input.setAttribute('inputmode','decimal');if(!input.placeholder||input.placeholder==='選填')input.placeholder='請輸入數字';if(input.getAttribute('value')==='0'&&!input.hasAttribute('data-keep-zero')){/* Existing saved zero values are intentionally preserved. */}});applyIcons(div);if(div.querySelector('[name="cycle"]')){const cycle=div.querySelector('[name="cycle"]'),days=div.querySelector('#habitSpecifiedDays');if(days){const update=()=>{days.classList.toggle('hidden',cycle.value!=='specified');days.querySelectorAll('input').forEach(x=>x.disabled=cycle.value!=='specified');};cycle.addEventListener('change',update);update();}}if(div.querySelector('#subAutoEnd')){const update=()=>{const form=div.querySelector('form'),start=form.elements.namedItem('startDate')?.value||today(),cycle=form.elements.namedItem('billingCycle')?.value||'month';div.querySelector('#subAutoEnd').value=billingDates({startDate:start,billingCycle:cycle}).autoEnd;};div.querySelectorAll('[name=startDate],[name=billingCycle]').forEach(el=>el.addEventListener('change',update));update();}div.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>div.remove());div.querySelector('form').onsubmit=async e=>{e.preventDefault();const fd=new FormData(e.target);try{await onSave(fd);}catch(err){alert(err?.message||'資料驗證失敗，請檢查輸入內容。');return;}try{await save();}catch(err){alert('儲存失敗：'+(err?.message||'可能是儲存空間不足，請檢查圖片大小。'));return;}div.remove();render();};}
   const field=(label,name,placeholder='',type='text',value='')=>`<div class="field ${type==='textarea'?'full':''}"><label>${label}</label>${type==='textarea'?`<textarea name="${name}" placeholder="${placeholder}">${escapeHTML(value)}</textarea>`:`<input name="${name}" type="${type}" ${type==='number'?'inputmode="decimal"':''} placeholder="${escapeHTML(type==='number'?(placeholder&&placeholder!=='選填'?placeholder:'請輸入數字'):placeholder)}" value="${escapeHTML(value)}" ${name==='title'||name==='name'?'required':''}>`}</div>`;
   function editTodo(item){
@@ -1490,7 +1617,7 @@
   const firebaseConfigKey='ps-firebase-config';
   let firebaseConfigText=(()=>{try{return localStorage.getItem(firebaseConfigKey)||'';}catch(e){return '';}})();
   let firebaseAuth=null,firebaseStore=null,firebaseBusy=false,firebaseLoginBusy=false,firebaseStatus='尚未連線',firebaseUser=null;
-  function backupPayload(){ensureMoneyPet();return {app:'Personal Secretary',version:65.0,exportedAt:new Date().toISOString(),data,serviceVisibility,customIcons,serviceOrder,settingsOrder,orderLocked};}
+  function backupPayload(){ensureMoneyPet();return {app:'Personal Secretary',version:66.0,exportedAt:new Date().toISOString(),data,serviceVisibility,customIcons,serviceOrder,settingsOrder,orderLocked};}
   function firebaseCloudPanel(){return `<section class="card google-cloud-panel"><h3>Google 帳號 · 免費雲端備份</h3><p class="subtle">使用 Firebase Spark 免費方案。平常資料仍儲存在本機，只有按「備份到雲端」才上傳。換手機時使用相同 Google 帳號登入並按「從雲端還原」。需要網路連線。</p><div class="field"><label for="firebaseConfig">Firebase 網頁設定（首次設定；貼上 Firebase config JSON）</label><textarea id="firebaseConfig" rows="5" spellcheck="false" placeholder='{"apiKey":"...","authDomain":"...","projectId":"...","appId":"..."}'>${escapeHTML(firebaseConfigText)}</textarea></div><p class="subtle">在 Firebase 建立 Spark 免費專案、啟用 Authentication 的 Google 登入及 Cloud Firestore，並設定 Firestore 安全規則。設定值不是密碼，勿貼入私密金鑰。首次設定需在 Firebase 控制台完成，無須提供付款資訊。</p><div class="row"><button class="btn" data-action="firebase-connect" type="button">使用 Google 登入</button><button class="btn" data-action="firebase-disconnect" type="button">登出</button></div><div class="row"><button class="btn primary" data-action="firebase-backup" type="button">備份到雲端</button><button class="btn" data-action="firebase-restore" type="button">從雲端還原</button></div><div class="cloud-status" role="status">${escapeHTML(firebaseStatus)}${firebaseUser?' · '+escapeHTML(firebaseUser.email||'已登入'):''}</div><p class="subtle">每次備份會取代上一份雲端備份。還原前會顯示備份時間及覆蓋確認。圖片較多時備份時間可能較長；請等待完成提示。iPhone 主畫面 APP 第一次可能需先準備登入元件，再按一次登入；若授權後仍未登入，請查看顯示的錯誤代碼。Safari 與桌面 APP 的登入狀態可能互不共用。</p></section>`;}
   function firebaseMessage(message){firebaseStatus=message;const status=$('#view .cloud-status');if(status)status.textContent=message+(firebaseUser?' · '+(firebaseUser.email||'已登入'):'');}
   function saveFirebaseConfig(){const input=$('#firebaseConfig');if(input){firebaseConfigText=input.value.trim();try{localStorage.setItem(firebaseConfigKey,firebaseConfigText);}catch(e){}}}
@@ -1668,20 +1795,21 @@
     if(a==='money-pet'){moneyPetTap(el);return;}
     if(a==='money-use-skill'){const skill=moneySkillById(id);if(skill&&ensureMoneyPet().skills[id])performMoneySkill(skill);return;}
     if(a==='money-close-celebration'){el.closest('.money-celebration')?.remove();return;}
-    if(a==='money-go-skills'){el.closest('.money-celebration')?.remove();if(currentTab!=='money'){previousTabs.push(currentTab);currentTab='money';render();}setTimeout(()=>document.querySelector('#moneySkills')?.scrollIntoView({behavior:'smooth',block:'start'}),60);return;}
+    if(a==='money-go-skills'){el.closest('.money-celebration')?.remove();if(currentTab!=='moneySkills'){previousTabs.push(currentTab);currentTab='moneySkills';render();window.scrollTo(0,0);}return;}
     if(a==='money-complete-habit'){let log=getHabitLog(id,today());if(!log){log={id:uid(),habitId:id,date:today(),progress:100};data.habitLogs.push(log);}else log.progress=100;}
     if(a==='money-select-photo'){const photo=MONEY_PHOTOS.find(x=>x.id===id);if(photo&&moneyLevelInfo(ensureMoneyPet().totalXp).level>=photo.unlock)ensureMoneyPet().photo=id;}
     if(a==='money-learn-skill'){
       const pet=ensureMoneyPet(),skill=moneySkillById(id);
       if(!skill)return;
-      if(pet.skills[id]){performMoneySkill(skill);return;}
-      if(skill.req&&!pet.skills[skill.req]){alert('要先學會「'+moneySkillById(skill.req).name+'」。');return;}
+      const rank=Number(pet.skills[id])||0;
+      if(rank>=skill.maxRank){performMoneySkill(skill);return;}
+      if(skill.req&&!(Number(pet.skills[skill.req])>0)){alert('要先學會「'+moneySkillById(skill.req).name+'」。');return;}
       if(moneyLevelInfo(pet.totalXp).level<skill.level){alert('Money 需要 Lv.'+skill.level+' 才能學「'+skill.name+'」。');return;}
       if(moneySkillPoints()<1){alert('目前沒有技能點。完成今日習慣讓 Money 升級，就能獲得技能點。');return;}
-      pet.skills[id]=true;
-      pet.history.unshift({date:today(),label:'學會技能「'+skill.name+'」',xp:0,at:Date.now()});
+      pet.skills[id]=rank+1;
+      pet.history.unshift({date:today(),label:(rank?'升級':'學會')+'技能「'+skill.name+'」Lv.'+(rank+1),xp:0,at:Date.now()});
       await save();render();
-      pendingMoneyCelebration={gained:0,labels:['學會「'+skill.name+'」'],leveledUp:false,level:moneyLevelInfo(pet.totalXp).level,points:moneySkillPoints()};
+      pendingMoneyCelebration={gained:0,labels:[(rank?'升級':'學會')+'「'+skill.name+'」Lv.'+(rank+1)],leveledUp:false,level:moneyLevelInfo(pet.totalXp).level,points:moneySkillPoints()};
       showMoneyCelebration();return;
     }
     if(a==='money-reset-skills'){
